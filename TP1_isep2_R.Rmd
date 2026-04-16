@@ -1,0 +1,320 @@
+---
+title: "TP_R_2026"
+author: "Aïssatou SAmb"
+date: "2026-04-10"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r cars}
+summary(cars)
+```
+Exercice 1
+
+Question 1
+```
+x <- c(1, 2, 3)
+y <- c(TRUE, FALSE, TRUE)
+z <- c("4", "5", "6")
+w <- list(1, "2", TRUE)
+```
+## x est un vecteur de réels (double) car R stocke les numériques en double par défaut
+y est un vecteur logique/booléen (TRUE/FALSE)
+z est un vecteur de chaînes de caractères
+w est une liste hétérogène : le 1er est un réél, le deuxième un réel considéré comme une chaîne de caractère et le 3e élément une valeur logique (TRUE)
+
+Question 2
+```
+x + y
+
+# R coerce y (logical) en numeric : TRUE -> 1, FALSE -> 0
+# Résultat : c(1+1, 2+0, 3+1) = c(2, 2, 4)
+
+ x + z
+# x + z  --> ERREUR
+# z est de type character, R ne peut pas additionner numeric et character
+tryCatch(x + z, error = function(e) message("Erreur : ", e$message))
+
+as.numeric(z) + x
+
+# z est d'abord converti en numeric : c(4, 5, 6)
+# Résultat : c(4+1, 5+2, 6+3) = c(5, 7, 9)
+
+ unlist(w) + x
+ 
+# unlist(w) produit un vecteur character (coercition vers le type le plus général)
+# puis + x tente une addition sur character --> ERREUR
+unlist(w)          # "1"  "2"  "TRUE" (tout est character)
+
+```
+x + y : fonctionne car R coerce implicitement logical en numeric (TRUE=1, FALSE=0) d'où le résultat : c(2, 2, 4).
+x + z : erreur car R ne coerce pas character en numeric de façon implicite dans une opération arithmétique. Le type character est non-numérique et l'opérateur + n'est pas défini pour lui.
+as.numeric(z) + x : fonctionne car a conversion explicite as.numeric(z) produit c(4, 5, 6), puis l'addition est effectuée normalement d'où le résultat : c(5, 7, 9).
+unlist(w) + x : erreur car unlist(w) convertit la liste en vecteur atomique. Comme w contient un character ("2"), R coerce tout vers character (règle du type le plus général). Le vecteur résultant c("1", "2", "TRUE") est de type character, rendant l'addition impossible.
+
+Question 3
+R opère deux coercitions implicites dans ces expressions :
+Dans x + y : logical en numeric (appliqué à y).
+Dans unlist(w) : numeric et logical en character (car le type character est dominant dans la hiérarchie de coercition de R).
+
+Les autres cas (x + z, unlist(w) + x) ne sont pas des coercitions réussies car ils produisent des erreurs.
+
+Question 4
+R suit une hiérarchie de coercition stricte lors de la création de vecteurs atomiques :
+logical<integer<double<complex<character
+Le type cible est toujours le type le plus général parmi les éléments présents 
+
+x + y logical dans un contexte numeric donc type cible numeric et la logique derrière est TRUE →1, FALSE →0
+unlist(w) mélange numeric, character, logical donc type cible c'est character et logique derrière c'est le type le plus général
+
+Question 5 
+```
+as.numeric(z) + x
+
+result <- as.numeric(c("10", "A", "20"))
+result
+```
+R tente de convertir chaque élément en numeric. "10" et "20" sont convertis correctement. En revanche, "A" ne peut pas être converti car R le remplace par NA et émet un warning (NAs introduits lors de la conversion automatique ). Cette substitution silencieuse (simple avertissement, pas d'erreur) est potentiellement dangereuse car elle peut passer inaperçue dans un pipeline d'analyse et introduire des valeurs manquantes.
+
+Question 6
+```
+detecter_na_conversion <- function(vecteur) {
+  conversion <- suppressWarnings(as.numeric(vecteur))
+  problematiques <- vecteur[is.na(conversion) & !is.na(vecteur)]
+  
+  if (length(problematiques) == 0) {
+    message("Aucune conversion problématique détectée.")
+  } else {
+    message("Valeurs non convertibles en numeric : ",
+            paste(problematiques, collapse = ", "))
+  }
+  
+  return(invisible(conversion))
+}
+
+# Test
+detecter_na_conversion(c("10", "A", "20", NA))
+# Valeurs non convertibles en numeric : A
+```
+La stratégie consiste à :
+Tenter la conversion avec suppressWarnings(as.numeric(...)) pour capturer les NA sans afficher de warnings parasites.
+Comparer les positions de NA dans le résultat converti avec les NA déjà présents dans le vecteur original.
+Tout NA apparu après conversion (et absent dans le vecteur original) correspond à une valeur non convertible.
+
+Cette méthode est robuste car elle distingue les NA d'origine des NA induits par la coercition.
+
+Exercice 2
+Question 1
+
+```
+A <- c(1, 2, 3)
+B <- c("a", "b", "c")
+C <- c(TRUE, FALSE, TRUE)
+D <- data.frame(A, B, C)
+
+# Vérification des types
+str(D)
+sapply(D, class)
+
+```
+A est numeric;B est character; C est logical
+
+Chaque colonne conserve le type de son vecteur d'origine : le data.frame stocke les colonnes comme des vecteurs indépendants.
+Question 2
+Un data.frame est fondamentalement une liste de vecteurs de même longueur. Chaque colonne est un vecteur atomique indépendant et peut donc avoir son propre type. L'hétérogénéité est gérée au niveau des colonnes, et non au sein d'une même colonne. C'est précisément ce qui distingue le data.frame de la matrice (qui est un vecteur atomique unique à deux dimensions, exigeant un type homogène).
+
+Question 3 
+```
+M <- as.matrix(D)
+class(M)
+typeof(M)
+```
+Après as.matrix(D), toutes les colonnes sont fusionnées en un seul vecteur atomique bidimensionnel. R applique alors la règle de coercition hiérarchique : le type character (présent dans B) est le plus général, donc toutes les valeurs sont converties en character.
+Résultat : M est une matrice de type character, où 1 devient "1" et TRUE devient "TRUE".
+
+Question 4
+
+Le type final est character. La justification formelle repose sur la hiérarchie de coercition de R :
+logical<numeric<character
+Lors de la conversion en matrice, R doit unifier les types de toutes les colonnes en un seul type atomique. Puisque character est le type le plus général parmi numeric, character, logical, il est retenu comme type cible, et tous les autres éléments y sont coercés.
+
+Question 5 
+Cette transformation entraîne une perte d'information statistique sévère :
+La colonne A (numérique) devient des chaînes de caractères : toute opération arithmétique (mean(), sum(), régression…) devient impossible sans reconversion.
+La colonne C (logique) perd sa sémantique booléenne : TRUE devient la chaîne "TRUE", inutilisable pour des tests logiques ou des agrégations.
+Dans un contexte d'analyse (modélisation, ACP, régression), utiliser as.matrix() sur un data.frame hétérogène sans précaution peut produire des erreurs silencieuses ou des résultats absurdes.
+
+Question 6 
+```
+# n'extraire que les colonnes numériques pour les opérations matricielles
+colonnes_numeriques <- sapply(D, is.numeric)
+M_numerique <- as.matrix(D[, colonnes_numeriques, drop = FALSE])
+
+# Vérification
+typeof(M_numerique) 
+# on obtient "double"
+
+```
+
+La stratégie recommandée est de sélectionner uniquement les colonnes de type compatible avant la conversion matricielle :
+Identifier les colonnes numériques (ou logiques selon le besoin) avec sapply(D, is.numeric).
+Appliquer as.matrix() uniquement sur ce sous-ensemble.
+
+Ainsi, les colonnes non-numériques (character) restent dans le data.frame d'origine pour les opérations qualitatives, tandis que la matrice extraite est exploitable pour des calculs matriciels (produits, décompositions, ACP, etc.) sans perte de précision.
+
+Exercice 3
+Question 1
+
+```
+niveau <- c("faible", "moyen", "eleve","moyen", "faible")
+
+niveau_factor <- factor(niveau,
+levels=c("faible", "moyen", "eleve"),
+ordered = TRUE)
+
+```
+On transforme niveau en facteur ordonné en spécifiant explicitement l'ordre croissant des modalités : faible < moyen < élevé. L'argument ordered = TRUE indique à R que la hiérarchie entre les niveaux est significative.
+
+Question 2
+```
+as.integer(niveau_factor)
+levels(niveau_factor)
+```
+R associe à chaque modalité un entier selon l'ordre défini :
+faible->1;moyen->2 et eleve->3
+Ces codes sont attribués dans l'ordre des levels, de gauche à droite.
+
+QUestion 3
+```
+as.numeric(niveau)
+```
+Appliquer as.numeric() directement sur un facteur est dangereux pour deux raisons :
+
+Si appliqué au vecteur character original, R ne peut pas convertir des chaînes comme "faible" en nombre : il retourne des NA avec un warning.
+
+Si appliqué au facteur, R retourne les codes internes (1, 2, 3), qui dépendent entièrement de l'ordre des levels. 
+Si les niveaux sont mal définis ou non ordonnés, ces codes n'ont aucune signification statistique et peuvent induire en erreur (par exemple "eleve" pourrait valoir 1 si les levels sont dans le mauvais ordre).
+
+
+Question 4
+```
+# Méthode robuste : associer explicitement les valeurs souhaitées
+correspondance <- c("faible" = 1, "moyen" = 2, "élevé" = 3)
+niveau_numeric <- correspondance[as.character(niveau_factor)]
+
+```
+La méthode correcte consiste à définir explicitement un vecteur de correspondance nommé, puis à l'utiliser pour mapper chaque modalité à sa valeur numérique. Cela garantit que la représentation numérique est indépendante de l'ordre interne des levels et reste lisible et vérifiable.
+
+Question 5
+```
+revenu <- c(100, 200, 300, 250, 150)
+mean(revenu[niveau == "eleve"])
+```
+L'expression est statistiquement valide dans ce contexte, sous plusieurs conditions :
+
+Le filtre niveau_factor == "eleve" sélectionne correctement les observations dont le niveau est "eleve". Ici, seul l'individu en position 3 vérifie cette condition (revenu[3] = 300), donc mean() retourne 300.
+La validité repose sur la correspondance entre les indices de niveau_factor et de revenu : les deux vecteurs doivent avoir la même longueur et le même ordre d'observations, ce qui est bien le cas ici.
+Si le facteur n'est pas ordonné, la comparaison == reste valide (elle teste l'égalité de modalité, pas l'ordre). L'ordre n'intervient que pour les comparaisons <, >.
+
+Question 6
+Si les niveaux sont mal ordonnés, plusieurs biais apparaissent :
+
+Biais de comparaison : les opérateurs < et > produisent des résultats faux. Par exemple, "faible" > "élevé" peut retourner TRUE si "faible" est codé avec un entier supérieur à "élevé".
+Biais de modélisation : dans une régression ou un modèle linéaire, R utilise les codes internes pour encoder les contrastes. Un mauvais ordre fausse donc directement les coefficients estimés.
+Biais d'interprétation : toute analyse basée sur as.integer() ou sur l'ordre des modalités (ex : tableaux croisés triés) donnera des résultats trompeurs.
+
+Exercice 4 (TP4)
+
+Question 1 
+```
+# Identifiants uniques (entier)
+id <- 1:8
+
+# Sexe : facteur non ordonné
+sexe <- factor(c("M", "F", "M", "F", "M", "F", "M", "F"))
+
+# Filière : facteur non ordonné (justifié en Q4)
+filiere <- factor(c("ISEP", "ISE", "AS", "ISEP", "ISE", "AS", "ISEP", "ISE"))
+
+# Moyennes semestrielles : numériques, avec un NA en S2
+S1 <- c(14.0, 11.5, 13.0, 9.5, 16.0, 12.0, 10.5, 15.0)
+S2 <- c(13.5, 12.0,   NA, 8.0, 15.5, 11.0, 11.0, 14.5)
+
+# Statut boursier : logique
+boursier <- c(TRUE, FALSE, TRUE, TRUE, FALSE, FALSE, TRUE, FALSE)
+
+# Région d'origine : caractère, avec des valeurs manquantes
+region <- c("Dakar", "Thies", NA, "Ziguinchor", "Saint-Louis", "Dakar", NA, "Thies")
+
+# dataframe
+D <- data.frame( id= id,
+  sexe = sexe,
+  filiere  = filiere,
+  S1 = S1,
+  S2 = S2,
+  boursier = boursier,
+  region = region,
+  stringsAsFactors = FALSE
+)
+```
+Pour chaque variable, le type est explicité avant l'assemblage, ce qui évite toute coercition implicite. sexe et filiere sont convertis en facteur dès la création. region reste en character car il ne s'agit pas encore d'une variable d'analyse catégorielle structurée. Les NA sont introduits nativement.
+Question 2
+```
+D$moyenne_annuelle<- rowMeans(D[,c("S1", "S2")], na.rm=TRUE)
+```
+rowMeans() calcule la moyenne sur les valeurs disponibles ligne par ligne. Si S2 est NA, la moyenne annuelle est calculée sur S1 uniquement — ce qui est le comportement souhaité pour les cas incomplets. Cette approche est préférable à (S1 + S2) / 2 qui produirait NA dès qu'une valeur est manquante.
+
+Question 3
+```
+names(D)
+str(D)
+D$statut <- ifelse(D$moyenne_annuelle >= 12, "Admis", "Ajourné")
+ 
+D$statut <- factor(D$statut)
+```
+ifelse applique la condition vectoriellement. On convertit ensuite statut en facteur, ce qui est cohérent pour une variable qualitative nominale destinée à des analyses ou des modèles.
+
+Question 4
+
+Un facteur ordonné suppose une relation d'ordre intrinsèque entre les modalités (exemple faible < moyen < élevé). Or les filières ISEP, ISE et AS sont des catégories nominales sans hiérarchie naturelle où aucune filière n'est supérieure à une autre au sens statistique. Ordonner filiere introduirait une information fictive et fausserait les résultats dans tout modèle qui exploite cet ordre (contrastes polynomiaux en régression, par exemple). Le choix retenu est donc de conserver un facteur non ordonné.
+
+Question 5
+
+```
+str(D)
+summary(D)
+```
+str(D) confirme les types : id est int, sexe et filiere sont Factor, S1, S2 et moyenne_annuelle sont num, boursier est logi, region est chr, statut est Factor.
+summary(D) révèle la distribution de chaque variable et signale explicitement les NA dans S2 et region.
+La structure est cohérente : pas de mélange de types inattendus, les facteurs ont le bon nombre de niveaux, les numériques sont dans des plages vraisemblables.
+Anomalie à noter : moyenne_annuelle est calculée sur une seule note pour l'étudiant ayant S2 manquant; ce cas doit être traité selon la politique d'imputation retenue.
+
+Question 6
+```
+# 1. Types de chaque colonne
+sapply(D, class)
+
+# 2. Valeurs manquantes par colonne
+colSums(is.na(D))
+
+# 3. Valeurs aberrantes sur les moyennes (hors [0, 20])
+
+aberrantes <- which(D$S1 < 0 | D$S1 > 20 | D$S2 < 0 | D$S2> 20, arr.ind = TRUE)
+if (length(aberrantes) == 0) {cat("Aucune valeur aberrante détectée sur S1 et S2.\n")} else {cat("Lignes suspectes :", aberrantes, "\n")}
+
+# 4. Incohérences de type : vérifier que les colonnes attendues sont bien numériques
+
+stopifnot(is.numeric(D$S1), is.numeric(D$S2),is.numeric(D$moyenne_annuelle))
+
+# 5. Valeurs manquantes critiques (id ne doit jamais être NA)
+if (any(is.na(D$id))) stop("Des identifiants sont manquants ou données corrompues.")
+```
+Ce bloc de contrôle couvre les trois dimensions demandées. sapply(D, class) détecte les incohérences de type colonne par colonne. colSums(is.na(D)) localise les manques, en distinguant les NA acceptables (région) des NA critiques (id). La vérification des bornes [0, 20] sur les notes est une règle métier simple mais efficace pour détecter les valeurs aberrantes. stopifnot permet d'interrompre l'exécution proprement si une contrainte est violée.
+
+Question 7
+Pour une régression linéaire : R encode automatiquement les facteurs non ordonnés en variables indicatrices (dummy variables) via le système de contrastes (contr.treatment par défaut). Ainsi, filiere avec 3 niveaux génère 2 variables binaires, et sexe en génère 1. Si filiere avait été laissé en character, R l'aurait quand même converti, mais de façon moins contrôlée. Le type logical de boursier est interprété comme 0/1 sans transformation. Les NA dans S2 ou region doivent être imputés ou les lignes exclues (na.action) avant modélisation.
+
+Pour une analyse factorielle : l'analyse factorielle (ACP, AFC, ACM) opère sur des variables numériques ou catégorielles selon le type. Une ACP sur S1, S2 et moyenne_annuelle est directement possible. Pour intégrer sexe, filiere ou statut, il faut recourir à une ACM ou une AFDM (analyse factorielle de données mixtes). Un mauvais typage, par exemple sexe resté en character, provoquerait une erreur ou une exclusion silencieuse selon la fonction utilisée. Le bon typage en amont garantit donc que chaque variable est traitée par la méthode appropriée.
